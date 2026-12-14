@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagramas</title>
+  <style>
+    :root {
+      --bg: #efeae1;
+      --paper: #f6f1e8;
+      --ink: #1e1b16;
+      --muted: #6e675d;
+      --line: #3a342c;
+      --node: #fffdf8;
+      --stroke: #2b261f;
+      --accent: #b45309;
+      --header: rgba(246, 241, 232, 0.92);
+      --grid: rgba(70, 55, 30, 0.17);
+      --shadow: rgba(40, 30, 10, 0.14);
+      --danger: #9f1239;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #141311;
+        --paper: #1b1916;
+        --ink: #f3efe6;
+        --muted: #a39b90;
+        --line: #d9d0c3;
+        --node: #26231e;
+        --stroke: #e7dfd3;
+        --accent: #f59e0b;
+        --header: rgba(22, 20, 18, 0.92);
+        --grid: rgba(243, 239, 230, 0.09);
+        --shadow: rgba(0, 0, 0, 0.35);
+        --danger: #fb7185;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 16px;
+      padding: 12px 18px;
+      background: var(--header);
+      border-bottom: 1px solid color-mix(in srgb, var(--stroke) 25%, transparent);
+      backdrop-filter: blur(8px);
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Iowan Old Style", Palatino, Georgia, serif;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font: inherit;
+      font-size: 14px;
+      color: var(--ink);
+      background: transparent;
+      border: 1px solid color-mix(in srgb, var(--stroke) 55%, transparent);
+      border-radius: 999px;
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+
+    button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+    button:focus-visible,
+    .color-custom:focus-within {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.38;
+      cursor: default;
+    }
+
+    .seg {
+      display: flex;
+    }
+
+    .seg button {
+      border-radius: 0;
+    }
+
+    .seg button:first-child {
+      border-radius: 999px 0 0 999px;
+    }
+
+    .seg button:last-child {
+      margin-left: -1px;
+      border-radius: 0 999px 999px 0;
+    }
+
+    .seg button[aria-pressed="true"] {
+      position: relative;
+      z-index: 1;
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+
+    #add {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+
+    #add:hover { background: color-mix(in srgb, var(--ink) 86%, var(--accent)); }
+
+    .swatches {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button.swatch {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--stroke) 45%, transparent);
+    }
+
+    button.swatch:hover { background: inherit; }
+
+    button.swatch[aria-pressed="true"] {
+      border-color: var(--ink);
+    }
+
+    .color-custom {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 1px dashed color-mix(in srgb, var(--stroke) 55%, transparent);
+      display: inline-flex;
+    }
+
+    .color-custom input {
+      width: 28px;
+      height: 28px;
+      margin: -4px;
+      padding: 0;
+      border: 0;
+      background: none;
+      cursor: pointer;
+    }
+
+    #count {
+      margin: 0;
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .hint {
+      flex: 1 0 100%;
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    #stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+
+    #board {
+      flex: 1;
+      min-width: 0;
+      overflow: auto;
+    }
+
+    svg {
+      display: block;
+      min-width: 100%;
+      min-height: 100%;
+      background-color: var(--paper);
+      background-image: radial-gradient(var(--grid) 1.1px, transparent 1.1px);
+      background-size: 24px 24px;
+      touch-action: none;
+      user-select: none;
+    }
+
+    svg.panning { cursor: grabbing; }
+    svg.connecting { cursor: crosshair; }
+
+    .node ellipse,
+    .node rect {
+      fill: var(--node);
+      stroke: var(--stroke);
+      stroke-width: 1.75;
+      filter: drop-shadow(0 1px 1px var(--shadow));
+      cursor: grab;
+    }
+
+    .node text {
+      fill: var(--ink);
+      font-family: "Iowan Old Style", Palatino, Georgia, serif;
+      font-size: 17px;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+
+    .node.selected ellipse,
+    .node.selected rect,
+    .node.target ellipse,
+    .node.target rect {
+      stroke: var(--accent);
+      stroke-width: 2.5;
+    }
+
+    .handle {
+      cursor: crosshair;
+    }
+
+    .handle .dot {
+      fill: var(--accent);
+      stroke: var(--node);
+      stroke-width: 2;
+    }
+
+    .edge .halo {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 6;
+      stroke-linecap: round;
+    }
+
+    .edge .wire {
+      fill: none;
+      stroke: var(--line);
+      stroke-width: 2.25;
+      stroke-linecap: butt;
+    }
+
+    .edge .hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 16;
+      cursor: pointer;
+    }
+
+    .edge.selected .wire {
+      stroke-width: 2.75;
+    }
+
+    .draft {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-dasharray: 5 5;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+
+    #empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-family: "Iowan Old Style", Palatino, Georgia, serif;
+      font-size: 22px;
+      pointer-events: none;
+    }
+
+    #empty[hidden] { display: none; }
+
+    #editor {
+      position: fixed;
+      z-index: 5;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      text-align: center;
+      font: 17px "Iowan Old Style", Palatino, Georgia, serif;
+      outline: none;
+      transform: translate(-50%, -50%);
+    }
+
+    #editor[hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Diagramas</h1>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Forma">
+        <button type="button" id="shape-oval" data-shape="oval" aria-pressed="true">Óvalo</button>
+        <button type="button" id="shape-rect" data-shape="rect" aria-pressed="false">Cuadrado</button>
+      </div>
+      <button type="button" id="add">Nuevo</button>
+      <button type="button" id="del" disabled>Borrar</button>
+      <button type="button" id="clear" disabled>Limpiar</button>
+      <button type="button" id="pdf" disabled>PDF A4</button>
+      <div class="swatches" role="group" aria-label="Color de la flecha">
+        <button type="button" class="swatch" data-color="ink" style="background: var(--line)" aria-label="Tinta" aria-pressed="true"></button>
+        <button type="button" class="swatch" data-color="#b45309" style="background: #b45309" aria-label="Ámbar"></button>
+        <button type="button" class="swatch" data-color="#1d4ed8" style="background: #1d4ed8" aria-label="Azul"></button>
+        <button type="button" class="swatch" data-color="#047857" style="background: #047857" aria-label="Verde"></button>
+        <button type="button" class="swatch" data-color="#be123c" style="background: #be123c" aria-label="Rojo"></button>
+        <button type="button" class="swatch" data-color="#6d28d9" style="background: #6d28d9" aria-label="Violeta"></button>
+        <label class="color-custom" title="Otro color">
+          <input id="custom-color" type="color" value="#1d4ed8" aria-label="Otro color">
+        </label>
+      </div>
+    </div>
+    <p id="count">0 figuras · 0 flechas</p>
+    <p class="hint">Óvalo o cuadrado cambia la figura seleccionada, o la forma de la próxima. Arrastrá el punto para tirar una flecha. El color pinta la flecha elegida, o las que sigan. PDF A4 imprime la hoja vertical con el dibujo de costado, igual al tablero. Girá la hoja para leerlo en horizontal.</p>
+  </header>
+  <div id="stage">
+    <main id="board">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </main>
+    <p id="empty">Doble clic para crear la primera figura</p>
+  </div>
+  <input id="editor" type="text" maxlength="120" placeholder="texto" autocomplete="off" hidden>
+  <script>
+    const STORAGE_KEY = "diagramas-ovalos-v1";
+    const PRINT_INK = "#3a342c";
+    const PAGE_W = 595.28;
+    const PAGE_H = 841.89;
+    const PAGE_MARGIN = 36;
+    const board = document.getElementById("board");
+    const svg = document.getElementById("svg");
+    const editor = document.getElementById("editor");
+    const empty = document.getElementById("empty");
+    const count = document.getElementById("count");
+    const addButton = document.getElementById("add");
+    const deleteButton = document.getElementById("del");
+    const clearButton = document.getElementById("clear");
+    const pdfButton = document.getElementById("pdf");
+    const shapeOval = document.getElementById("shape-oval");
+    const shapeRect = document.getElementById("shape-rect");
+    const swatches = [...document.querySelectorAll(".swatch")];
+    const customColor = document.getElementById("custom-color");
+
+    const measureCanvas = document.createElement("canvas");
+    const measureCtx = measureCanvas.getContext("2d");
+    const LABEL_FONT = '17px "Iowan Old Style", Palatino, Georgia, serif';
+
+    let nodes = [];
+    let edges = [];
+    let defaultShape = "oval";
+    let defaultColor = "";
+    let selected = null;
+    let interaction = null;
+    let hoverId = null;
+    let raf = 0;
+    let ignoreBlur = false;
+    let lastNodeClick = { id: null, time: 0 };
+    let lastBackgroundClick = 0;
+
+    function uid() {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        try {
+          return crypto.randomUUID();
+        } catch {
+          // file:// is not a secure context in some browsers.
+        }
+      }
+      return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+
+    function normalizeShape(value) {
+      return value === "rect" ? "rect" : "oval";
+    }
+
+    function normalizeColor(value) {
+      return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : "";
+    }
+
+    function metrics(label, shape) {
+      measureCtx.font = LABEL_FONT;
+      const textWidth = measureCtx.measureText(label || "").width;
+      if (shape === "rect") {
+        const side = 72;
+        const width = Math.max(side, Math.ceil(textWidth) + 36);
+        return { rx: width / 2, ry: side / 2 };
+      }
+      return {
+        rx: Math.max(58, Math.ceil(textWidth / 2) + 22),
+        ry: 30,
+      };
+    }
+
+    // Where the segment from the center toward (tx, ty) crosses the border.
+    function borderPoint(node, tx, ty) {
+      const { rx, ry } = metrics(node.label, node.shape);
+      const dx = tx - node.x;
+      const dy = ty - node.y;
+      if (dx === 0 && dy === 0) return { x: node.x + rx, y: node.y };
+      if (node.shape === "rect") {
+        const scale = Math.min(rx / Math.abs(dx), ry / Math.abs(dy));
+        return { x: node.x + dx * scale, y: node.y + dy * scale };
+      }
+      const t = 1 / Math.sqrt((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry));
+      return { x: node.x + dx * t, y: node.y + dy * t };
+    }
+
+    function pullBack(from, to, amount) {
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const cut = Math.min(amount, length * 0.45);
+      return { x: to.x - (dx / length) * cut, y: to.y - (dy / length) * cut };
+    }
+
+    function findNode(id) {
+      return nodes.find((node) => node.id === id);
+    }
+
+    function escapeText(value) {
+      return value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function plural(amount, singular, pluralWord) {
+      return amount === 1 ? `1 ${singular}` : `${amount} ${pluralWord}`;
+    }
+
+    function inventory() {
+      const ovals = nodes.filter((node) => node.shape !== "rect").length;
+      const rects = nodes.length - ovals;
+      const figures = [];
+      if (nodes.length === 0) figures.push("0 figuras");
+      if (ovals) figures.push(plural(ovals, "óvalo", "óvalos"));
+      if (rects) figures.push(plural(rects, "cuadrado", "cuadrados"));
+      return `${figures.join(" · ")} · ${plural(edges.length, "flecha", "flechas")}`;
+    }
+
+    function load() {
+      try {
+        const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) return;
+        defaultShape = normalizeShape(data.defaultShape);
+        defaultColor = normalizeColor(data.defaultColor);
+        nodes = data.nodes
+          .filter((node) => node && typeof node.id === "string" && Number.isFinite(node.x) && Number.isFinite(node.y) && typeof node.label === "string")
+          .map((node) => ({
+            id: node.id,
+            x: node.x,
+            y: node.y,
+            label: node.label,
+            shape: normalizeShape(node.shape),
+          }));
+        const ids = new Set(nodes.map((node) => node.id));
+        edges = data.edges
+          .filter((edge) => edge && typeof edge.id === "string" && ids.has(edge.a) && ids.has(edge.b) && edge.a !== edge.b)
+          .map((edge) => ({
+            id: edge.id,
+            a: edge.a,
+            b: edge.b,
+            color: normalizeColor(edge.color),
+          }));
+      } catch {
+        nodes = [];
+        edges = [];
+      }
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ nodes, edges, defaultShape, defaultColor }));
+      } catch {
+        // The diagram still works for this visit if storage is blocked.
+      }
+    }
+
+    function resizeBoard() {
+      let width = board.clientWidth;
+      let height = board.clientHeight;
+      for (const node of nodes) {
+        const { rx, ry } = metrics(node.label, node.shape);
+        width = Math.max(width, node.x + rx + 96);
+        height = Math.max(height, node.y + ry + 96);
+      }
+      svg.setAttribute("width", String(Math.ceil(width)));
+      svg.setAttribute("height", String(Math.ceil(height)));
+    }
+
+    function markerId(color) {
+      return color ? `arrow-${color.slice(1)}` : "arrow-ink";
+    }
+
+    function markerMarkup(id, fill) {
+      return `<marker id="${id}" viewBox="0 0 10 8" markerWidth="11" markerHeight="9" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L10 4 L0 8 Z" fill="${fill}"></path></marker>`;
+    }
+
+    function themeColors() {
+      const styles = getComputedStyle(document.documentElement);
+      return {
+        ink: styles.getPropertyValue("--line").trim() || PRINT_INK,
+        accent: styles.getPropertyValue("--accent").trim() || "#b45309",
+      };
+    }
+
+    function render() {
+      resizeBoard();
+      const theme = themeColors();
+      const colors = new Set();
+      for (const edge of edges) if (edge.color) colors.add(edge.color);
+      if (defaultColor) colors.add(defaultColor);
+      const parts = ["<defs>", markerMarkup("arrow-ink", theme.ink), markerMarkup("arrow-draft", theme.accent)];
+      for (const color of colors) parts.push(markerMarkup(markerId(color), color));
+      parts.push("</defs>");
+
+      for (const edge of edges) {
+        const a = findNode(edge.a);
+        const b = findNode(edge.b);
+        if (!a || !b) continue;
+        const start = borderPoint(a, b.x, b.y);
+        const end = pullBack(start, borderPoint(b, a.x, a.y), 2);
+        const selectedClass = selected && selected.type === "edge" && selected.id === edge.id ? " selected" : "";
+        const edgeId = escapeText(edge.id);
+        const stroke = edge.color ? ` stroke="${edge.color}"` : "";
+        const halo = selectedClass
+          ? `<line class="halo" x1="${start.x}" y1="${start.y}" x2="${end.x}" y2="${end.y}"></line>`
+          : "";
+        parts.push(
+          `<g class="edge${selectedClass}" data-edge="${edgeId}" data-color="${edge.color || "ink"}">` +
+            `<line class="hit" x1="${start.x}" y1="${start.y}" x2="${end.x}" y2="${end.y}"></line>` +
+            halo +
+            `<line class="wire" marker-end="url(#${markerId(edge.color)})"${stroke} x1="${start.x}" y1="${start.y}" x2="${end.x}" y2="${end.y}"></line>` +
+          `</g>`
+        );
+      }
+
+      if (interaction && interaction.type === "connect") {
+        const source = findNode(interaction.fromId);
+        if (source) {
+          const end = hoverPoint(source);
+          const start = borderPoint(source, end.x, end.y);
+          const tip = pullBack(start, end, 2);
+          parts.push(`<line class="draft" marker-end="url(#arrow-draft)" x1="${start.x}" y1="${start.y}" x2="${tip.x}" y2="${tip.y}"></line>`);
+        }
+      }
+
+      const paintNodes = [
+        ...nodes.filter((node) => !selected || selected.type !== "node" || selected.id !== node.id),
+        ...nodes.filter((node) => selected && selected.type === "node" && selected.id === node.id),
+      ];
+      for (const node of paintNodes) {
+        const { rx, ry } = metrics(node.label, node.shape);
+        const classes = ["node"];
+        if (selected && selected.type === "node" && selected.id === node.id) classes.push("selected");
+        if (hoverId === node.id) classes.push("target");
+        const nodeId = escapeText(node.id);
+        const label = node.label ? `<text x="${node.x}" y="${node.y}">${escapeText(node.label)}</text>` : "";
+        const body = node.shape === "rect"
+          ? `<rect x="${node.x - rx}" y="${node.y - ry}" width="${rx * 2}" height="${ry * 2}"></rect>`
+          : `<ellipse cx="${node.x}" cy="${node.y}" rx="${rx}" ry="${ry}"></ellipse>`;
+        parts.push(
+          `<g class="${classes.join(" ")}" data-node="${nodeId}" data-shape="${node.shape}">` +
+            body +
+            label +
+            `<g class="handle" data-handle="${nodeId}" transform="translate(${node.x + rx + 2} ${node.y})">` +
+              `<circle class="grab" r="14" fill="transparent"></circle>` +
+              `<circle class="dot" r="5"></circle>` +
+            `</g>` +
+          `</g>`
+        );
+      }
+
+      svg.innerHTML = parts.join("");
+      empty.hidden = nodes.length > 0;
+      count.textContent = inventory();
+      deleteButton.disabled = !selected;
+      clearButton.disabled = nodes.length === 0;
+      pdfButton.disabled = nodes.length === 0;
+      syncControls();
+      if (!editor.hidden) {
+        const node = findNode(editor.dataset.id);
+        if (node) placeEditor(node);
+      }
+    }
+
+    function activeShape() {
+      if (selected && selected.type === "node") {
+        const node = findNode(selected.id);
+        if (node) return node.shape;
+      }
+      return defaultShape;
+    }
+
+    function activeColor() {
+      if (selected && selected.type === "edge") {
+        const edge = edges.find((item) => item.id === selected.id);
+        if (edge) return edge.color || "";
+      }
+      return defaultColor;
+    }
+
+    function syncControls() {
+      const shape = activeShape();
+      shapeOval.setAttribute("aria-pressed", shape === "oval" ? "true" : "false");
+      shapeRect.setAttribute("aria-pressed", shape === "rect" ? "true" : "false");
+      const color = activeColor();
+      for (const button of swatches) {
+        const value = button.dataset.color === "ink" ? "" : button.dataset.color;
+        button.setAttribute("aria-pressed", value.toLowerCase() === color ? "true" : "false");
+      }
+      if (color) customColor.value = color;
+    }
+
+    function scheduleRender() {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        render();
+      });
+    }
+
+    function hoverPoint(source) {
+      if (hoverId && hoverId !== source.id) {
+        const target = findNode(hoverId);
+        if (target) return borderPoint(target, source.x, source.y);
+      }
+      return { x: interaction.x, y: interaction.y };
+    }
+
+    function svgPoint(event) {
+      const rect = svg.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    }
+
+    function clampNode(node) {
+      const { rx, ry } = metrics(node.label, node.shape);
+      node.x = Math.max(rx + 16, node.x);
+      node.y = Math.max(ry + 16, node.y);
+    }
+
+    function viewportCenter() {
+      const view = board.getBoundingClientRect();
+      const surface = svg.getBoundingClientRect();
+      return {
+        x: view.left + view.width / 2 - surface.left,
+        y: view.top + view.height / 2 - surface.top,
+      };
+    }
+
+    function createNode(x, y, edit) {
+      commitEdit();
+      const node = { id: uid(), x, y, label: "", shape: defaultShape };
+      clampNode(node);
+      nodes.push(node);
+      selected = { type: "node", id: node.id };
+      save();
+      render();
+      if (edit) startEdit(node.id);
+    }
+
+    function placeWithoutCovering(x, y) {
+      let guard = 0;
+      while (nodes.some((other) => Math.hypot(other.x - x, other.y - y) < 130) && guard < 20) {
+        x += 150;
+        y += 24;
+        guard += 1;
+      }
+      return { x, y };
+    }
+
+    function hasEdge(a, b) {
+      return edges.some((edge) => edge.a === a && edge.b === b);
+    }
+
+    function connect(a, b) {
+      if (!a || !b || a === b || hasEdge(a, b)) return;
+      edges.push({ id: uid(), a, b, color: defaultColor });
+      save();
+    }
+
+    function setShape(shape) {
+      defaultShape = normalizeShape(shape);
+      if (selected && selected.type === "node") {
+        const node = findNode(selected.id);
+        if (node) {
+          node.shape = defaultShape;
+          clampNode(node);
+        }
+      }
+      save();
+      render();
+    }
+
+    function setArrowColor(color) {
+      const next = normalizeColor(color);
+      defaultColor = next;
+      if (selected && selected.type === "edge") {
+        const edge = edges.find((item) => item.id === selected.id);
+        if (edge) edge.color = next;
+      }
+      save();
+      render();
+    }
+
+    function removeSelected() {
+      if (!selected) return;
+      if (selected.type === "node") {
+        nodes = nodes.filter((node) => node.id !== selected.id);
+        edges = edges.filter((edge) => edge.a !== selected.id && edge.b !== selected.id);
+      } else {
+        edges = edges.filter((edge) => edge.id !== selected.id);
+      }
+      selected = null;
+      save();
+      render();
+    }
+
+    function placeEditor(node) {
+      const rect = svg.getBoundingClientRect();
+      const { rx } = metrics(node.label || editor.value, node.shape);
+      editor.style.left = `${rect.left + node.x}px`;
+      editor.style.top = `${rect.top + node.y}px`;
+      editor.style.width = `${Math.max(64, rx * 2 - 28)}px`;
+    }
+
+    function startEdit(id) {
+      if (!editor.hidden && editor.dataset.id !== id) commitEdit();
+      const node = findNode(id);
+      if (!node) return;
+      selected = { type: "node", id };
+      ignoreBlur = true;
+      editor.hidden = false;
+      editor.dataset.id = id;
+      editor.value = node.label;
+      render();
+      placeEditor(node);
+      editor.focus({ preventScroll: true });
+      editor.select();
+      ignoreBlur = false;
+    }
+
+    function commitEdit() {
+      if (editor.hidden) return;
+      const node = findNode(editor.dataset.id);
+      editor.hidden = true;
+      if (!node) return;
+      const next = editor.value.trim();
+      if (next !== node.label) {
+        node.label = next;
+        clampNode(node);
+        save();
+      }
+      render();
+    }
+
+    function cancelEdit() {
+      if (editor.hidden) return;
+      editor.hidden = true;
+      render();
+    }
+
+    function nodeUnder(event) {
+      const hit = document.elementFromPoint(event.clientX, event.clientY);
+      const group = hit && hit.closest ? hit.closest("[data-node]") : null;
+      return group ? group.dataset.node : null;
+    }
+
+    function onPointerDown(event) {
+      if (event.button !== 0) return;
+      if (!editor.hidden) commitEdit();
+      const handle = event.target.closest("[data-handle]");
+      const node = event.target.closest("[data-node]");
+      const edge = event.target.closest("[data-edge]");
+      svg.setPointerCapture(event.pointerId);
+
+      if (handle) {
+        const fromId = handle.dataset.handle;
+        const point = svgPoint(event);
+        selected = { type: "node", id: fromId };
+        interaction = { type: "connect", fromId, x: point.x, y: point.y };
+        svg.classList.add("connecting");
+        render();
+        return;
+      }
+
+      if (node) {
+        const current = findNode(node.dataset.node);
+        selected = { type: "node", id: current.id };
+        interaction = {
+          type: "move",
+          id: current.id,
+          originX: current.x,
+          originY: current.y,
+          px: event.clientX,
+          py: event.clientY,
+          moved: false,
+        };
+        render();
+        return;
+      }
+
+      if (edge) {
+        selected = { type: "edge", id: edge.dataset.edge };
+        interaction = null;
+        render();
+        return;
+      }
+
+      selected = null;
+      interaction = {
+        type: "pan",
+        scrollLeft: board.scrollLeft,
+        scrollTop: board.scrollTop,
+        px: event.clientX,
+        py: event.clientY,
+      };
+      svg.classList.add("panning");
+      render();
+    }
+
+    function onPointerMove(event) {
+      if (!interaction) return;
+      if (interaction.type === "move") {
+        const node = findNode(interaction.id);
+        if (!node) return;
+        const dx = event.clientX - interaction.px;
+        const dy = event.clientY - interaction.py;
+        if (Math.hypot(dx, dy) > 3) interaction.moved = true;
+        node.x = interaction.originX + dx;
+        node.y = interaction.originY + dy;
+        clampNode(node);
+        scheduleRender();
+        return;
+      }
+
+      if (interaction.type === "connect") {
+        const point = svgPoint(event);
+        interaction.x = point.x;
+        interaction.y = point.y;
+        const under = nodeUnder(event);
+        hoverId = under && under !== interaction.fromId ? under : null;
+        scheduleRender();
+        return;
+      }
+
+      if (interaction.type === "pan") {
+        board.scrollLeft = interaction.scrollLeft - (event.clientX - interaction.px);
+        board.scrollTop = interaction.scrollTop - (event.clientY - interaction.py);
+      }
+    }
+
+    function onPointerUp(event) {
+      const current = interaction;
+      interaction = null;
+      svg.classList.remove("panning", "connecting");
+      if (!current) return;
+
+      // Rebuilding the drawing on each press removes the element under the
+      // cursor, so the browser never emits dblclick. Count quick repeats here.
+      if (current.type === "move") {
+        lastBackgroundClick = 0;
+        if (current.moved) {
+          save();
+          lastNodeClick = { id: null, time: 0 };
+        } else if (lastNodeClick.id === current.id && performance.now() - lastNodeClick.time < 350) {
+          lastNodeClick = { id: null, time: 0 };
+          startEdit(current.id);
+          return;
+        } else {
+          lastNodeClick = { id: current.id, time: performance.now() };
+        }
+      }
+
+      if (current.type === "connect") {
+        const target = hoverId || nodeUnder(event);
+        hoverId = null;
+        connect(current.fromId, target);
+        lastNodeClick = { id: null, time: 0 };
+        lastBackgroundClick = 0;
+      }
+
+      if (current.type === "pan") {
+        lastNodeClick = { id: null, time: 0 };
+        const distance = Math.hypot(event.clientX - current.px, event.clientY - current.py);
+        if (distance < 4 && performance.now() - lastBackgroundClick < 350) {
+          lastBackgroundClick = 0;
+          const point = svgPoint(event);
+          createNode(point.x, point.y, true);
+          return;
+        }
+        lastBackgroundClick = distance < 4 ? performance.now() : 0;
+      }
+
+      render();
+    }
+
+    function onKeyDown(event) {
+      if (!editor.hidden) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          commitEdit();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          cancelEdit();
+        }
+        return;
+      }
+
+      if ((event.key === "Delete" || event.key === "Backspace") && selected) {
+        event.preventDefault();
+        removeSelected();
+        return;
+      }
+
+      if (event.key === "Enter" && selected && selected.type === "node") {
+        event.preventDefault();
+        startEdit(selected.id);
+        return;
+      }
+
+      if (!selected || selected.type !== "node") return;
+      const step = event.shiftKey ? 8 : 1;
+      const deltas = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+      };
+      const delta = deltas[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      const node = findNode(selected.id);
+      node.x += delta[0];
+      node.y += delta[1];
+      clampNode(node);
+      save();
+      render();
+    }
+
+    function contentBoundsOf(list) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const node of list) {
+        const { rx, ry } = metrics(node.label, node.shape);
+        minX = Math.min(minX, node.x - rx);
+        minY = Math.min(minY, node.y - ry);
+        maxX = Math.max(maxX, node.x + rx);
+        maxY = Math.max(maxY, node.y + ry);
+      }
+      const pad = 16;
+      return {
+        x: minX - pad,
+        y: minY - pad,
+        w: Math.max(1, maxX - minX + pad * 2),
+        h: Math.max(1, maxY - minY + pad * 2),
+      };
+    }
+
+    function fmt(value) {
+      if (!Number.isFinite(value)) return "0";
+      const rounded = Math.round(value * 100) / 100;
+      return Object.is(rounded, -0) ? "0" : String(rounded);
+    }
+
+    function pdfColor(hex) {
+      const color = normalizeColor(hex) || PRINT_INK;
+      const r = parseInt(color.slice(1, 3), 16) / 255;
+      const g = parseInt(color.slice(3, 5), 16) / 255;
+      const b = parseInt(color.slice(5, 7), 16) / 255;
+      return `${fmt(r)} ${fmt(g)} ${fmt(b)}`;
+    }
+
+    const WIN_ANSI_EXTRA = {
+      0x20ac: 0x80,
+      0x201a: 0x82,
+      0x0192: 0x83,
+      0x201e: 0x84,
+      0x2026: 0x85,
+      0x2020: 0x86,
+      0x2021: 0x87,
+      0x02c6: 0x88,
+      0x2030: 0x89,
+      0x0160: 0x8a,
+      0x2039: 0x8b,
+      0x0152: 0x8c,
+      0x017d: 0x8e,
+      0x2018: 0x91,
+      0x2019: 0x92,
+      0x201c: 0x93,
+      0x201d: 0x94,
+      0x2022: 0x95,
+      0x2013: 0x96,
+      0x2014: 0x97,
+      0x02dc: 0x98,
+      0x2122: 0x99,
+      0x0161: 0x9a,
+      0x203a: 0x9b,
+      0x0153: 0x9c,
+      0x017e: 0x9e,
+      0x0178: 0x9f,
+    };
+
+    function pdfString(value) {
+      let out = "(";
+      for (const char of value) {
+        const code = char.codePointAt(0);
+        let byte = WIN_ANSI_EXTRA[code];
+        if (byte === undefined) {
+          byte = code >= 32 && code <= 255 && !(code >= 0x80 && code <= 0x9f) ? code : 0x3f;
+        }
+        if (byte === 0x28 || byte === 0x29 || byte === 0x5c) out += `\\${String.fromCharCode(byte)}`;
+        else if (byte < 32 || byte > 126) out += `\\${byte.toString(8).padStart(3, "0")}`;
+        else out += String.fromCharCode(byte);
+      }
+      return `${out})`;
+    }
+
+    function pdfTextWidth(text, fontSize) {
+      measureCtx.font = "100px Helvetica, Arial, sans-serif";
+      return measureCtx.measureText(text || "").width / 100 * fontSize;
+    }
+
+    function exportPdf() {
+      if (nodes.length === 0) return;
+      // The sheet stays portrait. The whole drawing is turned 90° so that
+      // rotating the paper clockwise shows the board unchanged.
+      const boxW = PAGE_W - PAGE_MARGIN * 2;
+      const boxH = PAGE_H - PAGE_MARGIN * 2;
+      const bounds = contentBoundsOf(nodes);
+      const scale = Math.min(boxW / bounds.h, boxH / bounds.w);
+      const drawW = bounds.h * scale;
+      const drawH = bounds.w * scale;
+      const originX = PAGE_MARGIN + (boxW - drawW) / 2;
+      const originY = PAGE_MARGIN + (boxH - drawH) / 2;
+      const mapPoint = (x, y) => ({
+        x: originX + (y - bounds.y) * scale,
+        y: originY + (x - bounds.x) * scale,
+      });
+      const commands = [];
+      const nodeStroke = Math.max(0.7, 1.75 * scale);
+      const arrowStroke = Math.max(0.7, 2.15 * scale);
+      const arrowLength = 12 * scale;
+
+      for (const edge of edges) {
+        const a = findNode(edge.a);
+        const b = findNode(edge.b);
+        if (!a || !b) continue;
+        const from = borderPoint(a, b.x, b.y);
+        const to = pullBack(from, borderPoint(b, a.x, a.y), 2);
+        const start = mapPoint(from.x, from.y);
+        const tip = mapPoint(to.x, to.y);
+        const dx = tip.x - start.x;
+        const dy = tip.y - start.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const ux = dx / length;
+        const uy = dy / length;
+        const cut = Math.min(arrowLength, length * 0.45);
+        const shaft = { x: tip.x - ux * cut, y: tip.y - uy * cut };
+        const base = { x: tip.x - ux * arrowLength, y: tip.y - uy * arrowLength };
+        const wing = arrowLength * 0.42;
+        const left = { x: base.x - uy * wing, y: base.y + ux * wing };
+        const right = { x: base.x + uy * wing, y: base.y - ux * wing };
+        const color = pdfColor(edge.color);
+        commands.push(
+          "q",
+          `${color} RG`,
+          `${fmt(arrowStroke)} w`,
+          "0 J",
+          `${fmt(start.x)} ${fmt(start.y)} m`,
+          `${fmt(shaft.x)} ${fmt(shaft.y)} l`,
+          "S",
+          "Q",
+          "q",
+          `${color} rg`,
+          `${fmt(tip.x)} ${fmt(tip.y)} m`,
+          `${fmt(left.x)} ${fmt(left.y)} l`,
+          `${fmt(right.x)} ${fmt(right.y)} l`,
+          "h",
+          "f",
+          "Q"
+        );
+      }
+
+      for (const node of nodes) {
+        const { rx, ry } = metrics(node.label, node.shape);
+        const center = mapPoint(node.x, node.y);
+        const halfW = ry * scale;
+        const halfH = rx * scale;
+        const fill = "1 0.99 0.97";
+        const stroke = pdfColor(PRINT_INK);
+        commands.push("q", `${fill} rg`, `${stroke} RG`, `${fmt(nodeStroke)} w`);
+        if (node.shape === "rect") {
+          commands.push(
+            `${fmt(center.x - halfW)} ${fmt(center.y - halfH)} ${fmt(halfW * 2)} ${fmt(halfH * 2)} re`,
+            "B"
+          );
+        } else {
+          const kx = halfW * 0.551784;
+          const ky = halfH * 0.551784;
+          const cx = center.x;
+          const cy = center.y;
+          commands.push(
+            `${fmt(cx - halfW)} ${fmt(cy)} m`,
+            `${fmt(cx - halfW)} ${fmt(cy + ky)} ${fmt(cx - kx)} ${fmt(cy + halfH)} ${fmt(cx)} ${fmt(cy + halfH)} c`,
+            `${fmt(cx + kx)} ${fmt(cy + halfH)} ${fmt(cx + halfW)} ${fmt(cy + ky)} ${fmt(cx + halfW)} ${fmt(cy)} c`,
+            `${fmt(cx + halfW)} ${fmt(cy - ky)} ${fmt(cx + kx)} ${fmt(cy - halfH)} ${fmt(cx)} ${fmt(cy - halfH)} c`,
+            `${fmt(cx - kx)} ${fmt(cy - halfH)} ${fmt(cx - halfW)} ${fmt(cy - ky)} ${fmt(cx - halfW)} ${fmt(cy)} c`,
+            "B"
+          );
+        }
+        commands.push("Q");
+        if (node.label) {
+          const inner = (node.shape === "rect" ? rx * 2 - 20 : rx * 2 - 36) * scale;
+          let fontSize = 17 * scale;
+          let width = pdfTextWidth(node.label, fontSize);
+          if (width > inner && width > 0) {
+            fontSize *= inner / width;
+            width = inner;
+          }
+          const baseline = mapPoint(node.x - width / scale / 2, node.y + fontSize / scale * 0.35);
+          commands.push(
+            "q",
+            `${pdfColor("#1e1b16")} rg`,
+            "BT",
+            `/F1 ${fmt(fontSize)} Tf`,
+            `0 1 -1 0 ${fmt(baseline.x)} ${fmt(baseline.y)} Tm`,
+            `${pdfString(node.label)} Tj`,
+            "ET",
+            "Q"
+          );
+        }
+      }
+
+      measureCtx.font = LABEL_FONT;
+      const stream = `${commands.join("\n")}\n`;
+      downloadPdf(buildPdf(stream));
+    }
+
+    function buildPdf(stream) {
+      const chunks = [];
+      const offsets = [];
+      let length = 0;
+      function push(value) {
+        chunks.push(value);
+        length += value.length;
+      }
+      function obj(number, body) {
+        offsets[number] = length;
+        push(`${number} 0 obj\n${body}\nendobj\n`);
+      }
+      push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+      obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+      obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+      obj(3, `<< /Type /Page /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /CropBox [0 0 ${PAGE_W} ${PAGE_H}] /Rotate 0 /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`);
+      obj(4, `<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
+      obj(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+      const xrefAt = length;
+      let xref = "xref\n0 6\n0000000000 65535 f \n";
+      for (let index = 1; index <= 5; index += 1) {
+        xref += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`;
+      }
+      push(xref);
+      push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefAt}\n%%EOF\n`);
+      const bytes = new Uint8Array(length);
+      let cursor = 0;
+      for (const chunk of chunks) {
+        for (let index = 0; index < chunk.length; index += 1) bytes[cursor++] = chunk.charCodeAt(index) & 255;
+      }
+      return new Blob([bytes], { type: "application/pdf" });
+    }
+
+    function downloadPdf(blob) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "diagrama.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    addButton.addEventListener("click", () => {
+      const center = viewportCenter();
+      const spot = placeWithoutCovering(center.x, center.y);
+      createNode(spot.x, spot.y, true);
+    });
+
+    shapeOval.addEventListener("click", () => {
+      commitEdit();
+      setShape("oval");
+    });
+
+    shapeRect.addEventListener("click", () => {
+      commitEdit();
+      setShape("rect");
+    });
+
+    for (const button of swatches) {
+      button.addEventListener("click", () => {
+        commitEdit();
+        setArrowColor(button.dataset.color === "ink" ? "" : button.dataset.color);
+      });
+    }
+
+    customColor.addEventListener("input", () => {
+      setArrowColor(customColor.value);
+    });
+
+    deleteButton.addEventListener("click", () => {
+      commitEdit();
+      removeSelected();
+    });
+
+    clearButton.addEventListener("click", () => {
+      commitEdit();
+      if (nodes.length === 0) return;
+      if (!confirm("¿Borrar todo el diagrama?")) return;
+      nodes = [];
+      edges = [];
+      selected = null;
+      save();
+      render();
+    });
+
+    pdfButton.addEventListener("click", () => {
+      commitEdit();
+      exportPdf();
+    });
+
+    editor.addEventListener("blur", () => {
+      if (!ignoreBlur) commitEdit();
+    });
+
+    board.addEventListener("scroll", () => {
+      if (!editor.hidden) {
+        const node = findNode(editor.dataset.id);
+        if (node) placeEditor(node);
+      }
+    });
+
+    svg.addEventListener("pointerdown", onPointerDown);
+    svg.addEventListener("pointermove", onPointerMove);
+    svg.addEventListener("pointerup", onPointerUp);
+    svg.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", render);
+    const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+    if (typeof colorScheme.addEventListener === "function") colorScheme.addEventListener("change", render);
+
+    load();
+    render();
+  </script>
+</body>
+</html>
