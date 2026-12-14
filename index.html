@@ -1169,8 +1169,7 @@
       }
 
       measureCtx.font = LABEL_FONT;
-      const stream = `${commands.join("\n")}\n`;
-      downloadPdf(buildPdf(stream));
+      downloadPdf(buildPdf(commands.join("\n")));
     }
 
     function buildPdf(stream) {
@@ -1188,8 +1187,9 @@
       push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
       obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
       obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-      obj(3, `<< /Type /Page /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /CropBox [0 0 ${PAGE_W} ${PAGE_H}] /Rotate 0 /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`);
-      obj(4, `<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
+      obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /CropBox [0 0 ${PAGE_W} ${PAGE_H}] /Rotate 0 /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`);
+      const data = stream.endsWith("\n") ? stream.slice(0, -1) : stream;
+      obj(4, `<< /Length ${data.length} >>\nstream\n${data}\nendstream`);
       obj(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
       const xrefAt = length;
       let xref = "xref\n0 6\n0000000000 65535 f \n";
