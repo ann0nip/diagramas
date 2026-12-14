@@ -333,6 +333,9 @@
       <button type="button" id="del" disabled>Borrar</button>
       <button type="button" id="clear" disabled>Limpiar</button>
       <button type="button" id="pdf" disabled>PDF A4</button>
+      <button type="button" id="save-json" disabled>Guardar</button>
+      <button type="button" id="import-json">Importar</button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden>
       <div class="swatches" role="group" aria-label="Color de la flecha">
         <button type="button" class="swatch" data-color="ink" style="background: var(--line)" aria-label="Tinta" aria-pressed="true"></button>
         <button type="button" class="swatch" data-color="#b45309" style="background: #b45309" aria-label="Ámbar"></button>
@@ -346,7 +349,7 @@
       </div>
     </div>
     <p id="count">0 figuras · 0 flechas</p>
-    <p class="hint">Óvalo o cuadrado cambia la figura seleccionada, o la forma de la próxima. Arrastrá el punto para tirar una flecha. El color pinta la flecha elegida, o las que sigan. PDF A4 imprime la hoja vertical con el dibujo de costado, igual al tablero. Girá la hoja para leerlo en horizontal.</p>
+    <p class="hint">Óvalo o cuadrado cambia la figura seleccionada, o la forma de la próxima. Arrastrá el punto para tirar una flecha. El color pinta la flecha elegida, o las que sigan. Guardar baja un JSON e Importar lo vuelve a armar. PDF A4 imprime la hoja vertical con el dibujo de costado. Girá la hoja para leerlo en horizontal.</p>
   </header>
   <div id="stage">
     <main id="board">
@@ -370,6 +373,9 @@
     const deleteButton = document.getElementById("del");
     const clearButton = document.getElementById("clear");
     const pdfButton = document.getElementById("pdf");
+    const saveJsonButton = document.getElementById("save-json");
+    const importJsonButton = document.getElementById("import-json");
+    const importFile = document.getElementById("import-file");
     const shapeOval = document.getElementById("shape-oval");
     const shapeRect = document.getElementById("shape-rect");
     const swatches = [...document.querySelectorAll(".swatch")];
@@ -472,42 +478,109 @@
       return `${figures.join(" · ")} · ${plural(edges.length, "flecha", "flechas")}`;
     }
 
+    function readDiagram(data) {
+      if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) return null;
+      const nextNodes = [];
+      const ids = new Set();
+      for (const node of data.nodes) {
+        if (!node || typeof node.id !== "string" || node.id === "" || ids.has(node.id)) continue;
+        if (!Number.isFinite(node.x) || !Number.isFinite(node.y) || typeof node.label !== "string") continue;
+        ids.add(node.id);
+        nextNodes.push({
+          id: node.id,
+          x: node.x,
+          y: node.y,
+          label: node.label.slice(0, 120),
+          shape: normalizeShape(node.shape),
+        });
+      }
+      const nextEdges = [];
+      const edgeIds = new Set();
+      for (const edge of data.edges) {
+        if (!edge || typeof edge.id !== "string" || edge.id === "" || edgeIds.has(edge.id)) continue;
+        if (!ids.has(edge.a) || !ids.has(edge.b) || edge.a === edge.b) continue;
+        edgeIds.add(edge.id);
+        nextEdges.push({
+          id: edge.id,
+          a: edge.a,
+          b: edge.b,
+          color: normalizeColor(edge.color),
+        });
+      }
+      return {
+        nodes: nextNodes,
+        edges: nextEdges,
+        defaultShape: normalizeShape(data.defaultShape),
+        defaultColor: normalizeColor(data.defaultColor),
+      };
+    }
+
+    function applyDiagram(diagram) {
+      nodes = diagram.nodes;
+      edges = diagram.edges;
+      defaultShape = diagram.defaultShape;
+      defaultColor = diagram.defaultColor;
+      selected = null;
+      hoverId = null;
+      interaction = null;
+      editor.hidden = true;
+    }
+
     function load() {
       try {
-        const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-        if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) return;
-        defaultShape = normalizeShape(data.defaultShape);
-        defaultColor = normalizeColor(data.defaultColor);
-        nodes = data.nodes
-          .filter((node) => node && typeof node.id === "string" && Number.isFinite(node.x) && Number.isFinite(node.y) && typeof node.label === "string")
-          .map((node) => ({
-            id: node.id,
-            x: node.x,
-            y: node.y,
-            label: node.label,
-            shape: normalizeShape(node.shape),
-          }));
-        const ids = new Set(nodes.map((node) => node.id));
-        edges = data.edges
-          .filter((edge) => edge && typeof edge.id === "string" && ids.has(edge.a) && ids.has(edge.b) && edge.a !== edge.b)
-          .map((edge) => ({
-            id: edge.id,
-            a: edge.a,
-            b: edge.b,
-            color: normalizeColor(edge.color),
-          }));
+        const diagram = readDiagram(JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"));
+        if (diagram) applyDiagram(diagram);
       } catch {
         nodes = [];
         edges = [];
       }
     }
 
+    function diagramData() {
+      return { nodes, edges, defaultShape, defaultColor };
+    }
+
     function save() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ nodes, edges, defaultShape, defaultColor }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(diagramData()));
       } catch {
         // The diagram still works for this visit if storage is blocked.
       }
+    }
+
+    function downloadJson() {
+      const blob = new Blob([`${JSON.stringify(diagramData(), null, 2)}\n`], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "diagrama.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function importDiagram(text) {
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        alert("Ese archivo no es un JSON válido.");
+        return;
+      }
+      const diagram = readDiagram(data);
+      if (!diagram) {
+        alert("Ese archivo no tiene un diagrama.");
+        return;
+      }
+      if (data.nodes.length > 0 && diagram.nodes.length === 0) {
+        alert("No encontré figuras válidas en ese archivo.");
+        return;
+      }
+      if (nodes.length > 0 && !confirm("¿Reemplazar el diagrama actual?")) return;
+      applyDiagram(diagram);
+      save();
+      render();
     }
 
     function resizeBoard() {
@@ -611,6 +684,7 @@
       deleteButton.disabled = !selected;
       clearButton.disabled = nodes.length === 0;
       pdfButton.disabled = nodes.length === 0;
+      saveJsonButton.disabled = nodes.length === 0;
       syncControls();
       if (!editor.hidden) {
         const node = findNode(editor.dataset.id);
@@ -1263,6 +1337,25 @@
     pdfButton.addEventListener("click", () => {
       commitEdit();
       exportPdf();
+    });
+
+    saveJsonButton.addEventListener("click", () => {
+      commitEdit();
+      downloadJson();
+    });
+
+    importJsonButton.addEventListener("click", () => {
+      commitEdit();
+      importFile.click();
+    });
+
+    importFile.addEventListener("change", () => {
+      const file = importFile.files && importFile.files[0];
+      importFile.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => importDiagram(String(reader.result || ""));
+      reader.readAsText(file);
     });
 
     editor.addEventListener("blur", () => {
